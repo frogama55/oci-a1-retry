@@ -8,6 +8,7 @@ done_flag(){ echo "created=$1" >> "$GITHUB_OUTPUT"; }
 
 n=$($OCI compute instance list -c "$C" --display-name minecraft-server \
       --query 'length(data[?"lifecycle-state"!=`TERMINATED`])' --raw-output) || { echo "::error::list failed (auth/config?)"; exit 1; }
+n=${n:-0}  # oci prints nothing when the list is empty
 if [ "$n" != "0" ]; then echo "minecraft-server already exists"; done_flag already; exit 0; fi
 
 IMG=$($OCI compute image list -c "$C" --operating-system "Canonical Ubuntu" --operating-system-version "24.04" \
