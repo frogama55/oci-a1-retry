@@ -32,7 +32,11 @@ jobs:
           import os, re, base64, textwrap
           v = os.environ["OCI_KEY"].replace("\r", "").strip()
           if "BEGIN" not in v:
-              v = base64.b64decode(re.sub(r"\s", "", v)).decode()
+              raw = base64.b64decode(re.sub(r"\s", "", v))
+              if raw.startswith(b"-----"):
+                  v = raw.decode()
+              else:  # bare key body (DER) pasted without the BEGIN/END lines
+                  v = "-----BEGIN PRIVATE KEY-----\n" + base64.b64encode(raw).decode() + "\n-----END PRIVATE KEY-----"
           m = re.search(r"-----BEGIN ([A-Z ]+)-----(.*?)-----END \1-----", v, re.S)
           if not m:
               raise SystemExit("OCI_KEY: no PEM block found (len=%d)" % len(v))
