@@ -28,7 +28,19 @@ jobs:
           OCI_KEY: ${{ secrets.OCI_KEY }}
         run: |
           mkdir -p ~/.oci
-          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem
+          python3 - <<'PY'
+          import os, re, base64, textwrap
+          v = os.environ["OCI_KEY"].replace("\r", "").strip()
+          if "BEGIN" not in v:
+              v = base64.b64decode(re.sub(r"\s", "", v)).decode()
+          m = re.search(r"-----BEGIN ([A-Z ]+)-----(.*?)-----END \1-----", v, re.S)
+          if not m:
+              raise SystemExit("OCI_KEY: no PEM block found (len=%d)" % len(v))
+          body = re.sub(r"\s", "", m.group(2))
+          print("OCI_KEY type:", m.group(1), "body length:", len(body))
+          pem = "-----BEGIN %s-----\n%s\n-----END %s-----\n" % (m.group(1), "\n".join(textwrap.wrap(body, 64)), m.group(1))
+          open(os.path.expanduser("~/.oci/key.pem"), "w").write(pem)
+          PY
           chmod 600 ~/.oci/key.pem
           printf '[DEFAULT]\nuser=%s\nfingerprint=%s\ntenancy=%s\nregion=ap-tokyo-1\nkey_file=~/.oci/key.pem\n' \
             "$OCI_USER" "$OCI_FINGERPRINT" "$OCI_TENANCY" > ~/.oci/config
